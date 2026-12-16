@@ -1,0 +1,25 @@
+# Simpan di ~/airflow/ bersebelahan dengan docker-compose.yaml resmi.
+x-extra: &extra
+  environment:
+    AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
+    AIRFLOW_CONN_PG1: postgresql://admin:secret123@pg1:5432/app_one
+    AIRFLOW_CONN_PG2: postgresql://admin:secret123@pg2:5432/app_two
+    AIRFLOW_CONN_PG3: postgresql://admin:secret123@pg3:5432/app_three
+    AIRFLOW_CONN_MYSQL_SRC: mysql://meta_reader:secret123@mysql_src:3306/app_four
+    EMBED_PROVIDER: local
+    STORE_CONN_ID: pg1
+  networks:
+    - default
+    - dbnet
+
+services:
+  airflow-apiserver: *extra
+  airflow-scheduler: *extra
+  airflow-dag-processor: *extra
+  airflow-triggerer: *extra
+  airflow-worker: *extra
+  airflow-init: *extra
+
+networks:
+  dbnet:
+    external: true

@@ -1,0 +1,87 @@
+# Airflow 2.10 + LocalExecutor (hemat RAM untuk VPS).
+# Simpan sebagai ~/airflow/docker-compose.yaml.
+
+x-airflow-common: &airflow-common
+  image: apache/airflow:2.10.5
+  user: "${AIRFLOW_UID:-50000}:0"
+  environment:
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@airflow-db/airflow
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__WEBSERVER__SECRET_KEY: "ganti-dengan-string-acak-aman"
+    AIRFLOW_CONN_PG1: postgresql://admin:secret123@pg1:5432/app_one
+    AIRFLOW_CONN_PG2: postgresql://admin:secret123@pg2:5432/app_two
+    AIRFLOW_CONN_PG3: postgresql://admin:secret123@pg3:5432/app_three
+    AIRFLOW_CONN_MYSQL_SRC: mysql://meta_reader:secret123@mysql_src:3306/app_four
+    EMBED_PROVIDER: local
+    STORE_CONN_ID: pg1
+  volumes:
+    - ./dags:/opt/airflow/dags
+    - ./logs:/opt/airflow/logs
+    - ./plugins:/opt/airflow/plugins
+    - ./config:/opt/airflow/config
+  networks:
+    - default
+    - dbnet
+  depends_on:
+    airflow-db:
+      condition: service_healthy
+
+services:
+  airflow-db:
+    image: postgres:16
+    container_name: airflow-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
+    volumes:
+      - airflow_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow"]
+      interval: 5s
+      retries: 10
+    networks:
+      - default
+
+  airflow-init:
+    <<: *airflow-common
+    container_name: airflow-init
+    command: >
+      bash -c "airflow db migrate &&
+      airflow users create --username airflow --password airflow
+      --firstname Admin --lastname User --role Admin --email admin@local.dev || true"
+
+  airflow-webserver:
+    <<: *airflow-common
+    container_name: airflow-webserver
+    restart: unless-stopped
+    command: webserver
+    ports:
+      - "8080:8080"
+    depends_on:
+      airflow-db:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+
+  airflow-scheduler:
+    <<: *airflow-common
+    container_name: airflow-scheduler
+    restart: unless-stopped
+    command: scheduler
+    depends_on:
+      airflow-db:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+
+volumes:
+  airflow_db_data:
+
+networks:
+  default:
+    name: airflow_net
+  dbnet:
+    external: true

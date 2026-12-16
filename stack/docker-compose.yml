@@ -1,0 +1,82 @@
+services:
+  pg1:
+    image: pgvector/pgvector:pg16      # Destination DB + metadata_store (pgvector)
+    container_name: pg1
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: app_one
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg1data:/var/lib/postgresql/data
+    networks: [dbnet]
+
+  pg2:
+    image: postgres:16
+    container_name: pg2
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: app_two
+    ports:
+      - "5433:5432"
+    volumes:
+      - pg2data:/var/lib/postgresql/data
+    networks: [dbnet]
+
+  pg3:
+    image: postgres:16
+    container_name: pg3
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: app_three
+    ports:
+      - "5434:5432"
+    volumes:
+      - pg3data:/var/lib/postgresql/data
+    networks: [dbnet]
+
+  mysql_src:
+    image: mysql:8.0
+    container_name: mysql_src
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysqldata:/var/lib/mysql
+    networks: [dbnet]
+
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD}
+    ports:
+      - "5050:80"
+    volumes:
+      - pgadmindata:/var/lib/pgadmin
+    depends_on: [pg1, pg2, pg3]
+    networks: [dbnet]
+
+volumes:
+  pg1data:
+  pg2data:
+  pg3data:
+  mysqldata:
+  pgadmindata:
+
+networks:
+  dbnet:
+    name: dbnet
